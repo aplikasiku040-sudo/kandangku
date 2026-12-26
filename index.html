@@ -633,8 +633,10 @@
     }
 
     // Jalankan aksi ke server dengan indikator loading
+    let versiData = 0;
     async function kirim(text, action, payload, onSuccess) {
       if (!appState.isLoggedIn && action !== 'load') return openAuthModal();
+      if (action !== 'load') versiData++;
       setLoading(true, text);
       try { onSuccess(await api(action, payload)); }
       catch (err) { showToast(err.message, 'error'); }
@@ -745,27 +747,55 @@
       loadData();
     });
 
-    // Muat Data dari database (API Vercel)
-    function loadData(baruLogin) {
+    // Muat Data: salinan terakhir tampil dulu, lalu disinkronkan di belakang layar
+    const CACHE = 'broilerfin_data';
+    const status = teks => document.getElementById('connection-status').innerText = teks;
+
+    function terapkan(res) {
+      appState.transaksi = res.transaksi;
+      appState.pengaturan = res.pengaturan;
+      appState.isLoggedIn = true;
+      sessionStorage.setItem('broilerfin_pin', pin);
+      document.body.classList.remove('tamu');
+      document.getElementById('user-role-badge').innerText = 'Akses Baca/Tulis';
+      const tombol = document.getElementById('auth-btn');
+      tombol.title = 'Logout';
+      tombol.setAttribute('aria-label', 'Logout');
+      tombol.querySelector('i').className = 'fa-solid fa-right-from-bracket';
+      document.getElementById('user-name-label').innerText = res.pengaturan.pemilik;
+      closeAuthModal();
+      refreshUI();
+    }
+
+    async function loadData(baruLogin) {
       if (!pin) return;
-      kirim('Menyinkronkan data...', 'load', null, res => {
-        appState.transaksi = res.transaksi;
-        appState.pengaturan = res.pengaturan;
-        appState.isLoggedIn = true;
-        document.body.classList.remove('tamu');
-        document.getElementById('user-role-badge').innerText = 'Akses Baca/Tulis';
-        sessionStorage.setItem('broilerfin_pin', pin);
-        document.getElementById('connection-status').innerText = 'Google Sheets Aktif';
-        const tombol = document.getElementById('auth-btn');
-        tombol.title = 'Logout';
-        tombol.setAttribute('aria-label', 'Logout');
-        tombol.querySelector('i').className = 'fa-solid fa-right-from-bracket';
-        document.getElementById('user-name-label').innerText = res.pengaturan.pemilik;
-        closeAuthModal();
-        refreshUI();
-        if (baruLogin) showToast('Selamat datang, ' + res.pengaturan.pemilik + '!');
-        else sapa(res.pengaturan.pemilik);
-      });
+      let lama = null;
+      try { lama = JSON.parse(sessionStorage.getItem(CACHE)); } catch (e) {}
+
+      if (baruLogin || !lama) {
+        return kirim('Menyinkronkan data...', 'load', null, res => {
+          terapkan(res);
+          status('Google Sheets Aktif');
+          if (baruLogin) showToast('Selamat datang, ' + res.pengaturan.pemilik + '!');
+          else sapa(res.pengaturan.pemilik);
+        });
+      }
+
+      terapkan(lama);
+      sapa(lama.pengaturan.pemilik);
+      status('Menyinkronkan...');
+      const versiAwal = versiData;
+      try {
+        const res = await api('load');
+        // Abaikan jika pengguna sudah mengubah data selagi menunggu
+        const berubah = JSON.stringify([res.transaksi, res.pengaturan]) !== JSON.stringify([lama.transaksi, lama.pengaturan]);
+        if (versiAwal === versiData && berubah) terapkan(res);
+        status('Google Sheets Aktif');
+      } catch (err) {
+        if (err.message === 'PIN salah.') { sessionStorage.clear(); return location.reload(); }
+        status('Belum tersinkron');
+        showToast('Menampilkan data terakhir. ' + err.message, 'warning');
+      }
     }
 
     // Navigasi Antar Halaman
@@ -835,6 +865,9 @@
 
     // Refresh Semua Tampilan Data
     function refreshUI() {
+      if (appState.isLoggedIn) {
+        try { sessionStorage.setItem('broilerfin_data', JSON.stringify({ transaksi: appState.transaksi, pengaturan: appState.pengaturan })); } catch (e) {}
+      }
       // Update nama usaha
       document.getElementById('topbar-usaha').innerText = appState.pengaturan.namaUsaha;
       
@@ -1030,6 +1063,7 @@
         if (!await konfirmasi({ judul: 'Keluar dari akun?', pesan: 'Anda perlu memasukkan PIN lagi untuk masuk.', tombol: 'Ya, Logout', icon: 'fa-right-from-bracket' })) return;
         sessionStorage.setItem('broilerfin_keluar', '1');
         sessionStorage.removeItem('broilerfin_pin');
+        sessionStorage.removeItem('broilerfin_data');
         location.reload();
         return;
       }
