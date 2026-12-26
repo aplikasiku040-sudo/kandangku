@@ -196,10 +196,9 @@
             <i class="fa-solid fa-bars text-lg"></i>
           </button>
           <div>
-            <h2 class="font-extrabold text-slate-800 text-base md:text-lg leading-tight flex items-center gap-2">
-              <span class="md:hidden text-farm-600"><i class="fa-solid fa-feather-pointed"></i></span>
-              <span id="topbar-title">Beranda</span>
-            </h2>
+            <p class="font-extrabold text-slate-800 text-base md:text-lg leading-tight flex items-center gap-2">
+              <i class="fa-solid fa-feather-pointed text-farm-600"></i> BroilerFin
+            </p>
             <p class="text-[11px] text-slate-500 hidden sm:block" id="topbar-usaha">Kandang Berkah Jaya</p>
           </div>
         </div>
@@ -220,6 +219,8 @@
       <!-- KONTEN UTAMA (Scrollable) -->
       <main class="flex-1 overflow-y-auto p-4 md:p-6 pb-24 md:pb-8 bg-slate-50/80">
         <div class="max-w-6xl mx-auto">
+
+          <h1 id="page-title" class="text-xl md:text-2xl font-extrabold text-slate-800 mb-4">Beranda</h1>
 
           <!-- ========== HALAMAN: BERANDA ========== -->
           <section id="page-beranda" class="page-section fade-in space-y-6">
@@ -782,7 +783,10 @@
         laporan: 'Laporan Laba Rugi',
         pengaturan: 'Pengaturan'
       };
-      document.getElementById('topbar-title').innerText = titles[pageId] || 'BroilerFin';
+      const judulHalaman = document.getElementById('page-title');
+      judulHalaman.innerText = titles[pageId] || 'BroilerFin';
+      // Halaman form berada di tengah, judulnya mengikuti
+      judulHalaman.classList.toggle('text-center', pageId === 'input' || pageId === 'pengaturan');
 
       // Update Sidebar Aktif
       document.querySelectorAll('.nav-btn').forEach(btn => {
