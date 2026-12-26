@@ -979,22 +979,16 @@
       }
     }
 
-    // Edit = simpan versi baru dulu, baru hapus versi lama (data tidak hilang jika gagal)
+    // Edit mengubah baris yang sama di Google Sheets
     async function simpanEdit(idLama, data) {
       versiData++;
       setLoading(true, 'Menyimpan perubahan...');
       try {
-        const res = await api('save', data);
-        const baru = { id: res.id, ...data };
         const i = appState.transaksi.findIndex(t => String(t.id) === idLama);
-        try {
-          await api('delete', { id: appState.transaksi[i].id });
-          appState.transaksi.splice(i, 1, baru);
-          showToast('Perubahan disimpan.');
-        } catch (err) {
-          appState.transaksi.unshift(baru);
-          showToast('Data baru tersimpan, tetapi data lama belum terhapus. Hapus manual di Rekap.', 'warning');
-        }
+        const id = appState.transaksi[i].id;
+        const res = await api('update', { id, ...data });
+        appState.transaksi.splice(i, 1, { id, ...data });
+        showToast(res.message);
         batalEdit();
         refreshUI();
         navigate('rekap');
@@ -1111,16 +1105,19 @@
 
     // Render Laporan Laba Rugi
     // Umur ayam dihitung dari tanggal pembelian DOC pertama di tiap periode
+    // Disimpan di sheet Pengaturan, berlaku untuk semua perangkat
     function targetPanen() {
-      let n = 35;
-      try { n = Number(localStorage.getItem('broilerfin_target')) || 35; } catch (e) {}
-      return n;
+      return Number(appState.pengaturan.targetPanen) || 35;
     }
 
-    function ubahTargetPanen(el) {
+    async function ubahTargetPanen(el) {
       const n = Math.min(70, Math.max(20, Math.round(Number(el.value)) || 35));
-      try { localStorage.setItem('broilerfin_target', n); } catch (e) {}
-      renderUmur(n);
+      await kirim('Menyimpan target panen...', 'target', { targetPanen: n }, () => {
+        appState.pengaturan.targetPanen = String(n);
+        showToast('Target panen ' + n + ' hari disimpan.');
+        refreshUI();
+      });
+      renderUmur(); // kembalikan angka lama jika gagal
     }
 
     function renderUmur(target = targetPanen()) {
@@ -1233,7 +1230,7 @@
         pinAdmin: document.getElementById('set-pinAdmin').value.trim()
       };
       kirim('Menyimpan pengaturan...', 'settings', settings, res => {
-        appState.pengaturan = settings;
+        appState.pengaturan = { ...appState.pengaturan, ...settings };
         pin = settings.pinAdmin;
         sessionStorage.setItem('broilerfin_pin', pin);
         showToast(res.message);
