@@ -100,6 +100,17 @@
     /* Sebelum login hanya Beranda yang tampil */
     body.tamu [onclick^="navigate("]:not([onclick*="beranda"]) { display: none !important; }
   </style>
+  <style>
+    .toast { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; width: min(340px, calc(100vw - 32px)); padding: 14px; background: #fff; border-radius: 16px; box-shadow: 0 12px 32px rgba(15, 23, 42, .18); animation: masuk .3s ease; transition: opacity .25s, transform .25s; }
+    .toast.keluar { opacity: 0; transform: translateX(30px); }
+    .toast-icon { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px; }
+    .toast-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--warna); transform-origin: left; animation: susut 3.5s linear forwards; }
+    .konfirmasi { margin: auto; width: min(360px, calc(100vw - 32px)); border-radius: 24px; box-shadow: 0 24px 60px rgba(0, 0, 0, .25); animation: muncul .2s ease; }
+    .konfirmasi::backdrop { background: rgba(6, 46, 35, .55); backdrop-filter: blur(3px); }
+    @keyframes masuk { from { opacity: 0; transform: translateX(30px); } }
+    @keyframes muncul { from { opacity: 0; transform: scale(.92); } }
+    @keyframes susut { to { transform: scaleX(0); } }
+  </style>
 </head>
 <body class="tamu bg-slate-50 text-slate-800 antialiased overflow-x-hidden">
 
@@ -641,21 +652,57 @@
       return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
     }
 
-    // Toast Notification (Pengganti alert)
+    // Notifikasi (toast) kustom
     function showToast(msg, type = 'success') {
-      const container = document.getElementById('toast-container');
+      const [judul, icon, warna, latar] = {
+        success: ['Berhasil', 'fa-check', '#059669', '#d1fae5'],
+        error: ['Gagal', 'fa-xmark', '#e11d48', '#ffe4e6'],
+        warning: ['Perhatian', 'fa-exclamation', '#d97706', '#fef3c7'],
+        info: ['Informasi', 'fa-info', '#0284c7', '#e0f2fe']
+      }[type];
       const el = document.createElement('div');
-      const bg = type === 'success' ? 'bg-emerald-600' : (type === 'error' ? 'bg-rose-600' : 'bg-slate-800');
-      const icon = type === 'success' ? 'fa-circle-check' : (type === 'error' ? 'fa-circle-xmark' : 'fa-circle-info');
-      el.className = `${bg} text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-sm font-bold pointer-events-auto fade-in`;
-      el.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${msg}</span>`;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transition = 'opacity 0.3s ease';
-        setTimeout(() => el.remove(), 300);
-      }, 3000);
+      el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+      el.className = 'toast pointer-events-auto';
+      el.style.setProperty('--warna', warna);
+      el.innerHTML = `<span class="toast-icon" style="background:${latar};color:${warna}"><i class="fa-solid ${icon}"></i></span>
+        <span class="flex-1 min-w-0"><b class="block text-sm text-slate-800">${judul}</b><span class="toast-msg block text-xs text-slate-500"></span></span>
+        <button type="button" aria-label="Tutup" class="text-slate-400 hover:text-slate-700 px-1"><i class="fa-solid fa-xmark"></i></button>
+        <span class="toast-bar"></span>`;
+      el.querySelector('.toast-msg').textContent = msg;
+      const tutup = () => { el.classList.add('keluar'); setTimeout(() => el.remove(), 250); };
+      el.querySelector('button').onclick = tutup;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(tutup, 3500);
     }
+
+    // Dialog konfirmasi kustom, menghasilkan true / false
+    function konfirmasi({ judul, pesan, tombol, icon, bahaya }) {
+      return new Promise(selesai => {
+        const d = document.createElement('dialog');
+        d.className = 'konfirmasi';
+        d.innerHTML = `<div class="p-6 text-center">
+          <div class="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center text-2xl ${bahaya ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-600'}"><i class="fa-solid ${icon}"></i></div>
+          <h3 class="font-extrabold text-lg text-slate-800">${judul}</h3>
+          <p class="text-sm text-slate-500 mt-1.5">${pesan}</p>
+          <form method="dialog" class="flex gap-3 mt-6">
+            <button value="batal" autofocus class="flex-1 py-3 rounded-xl border border-slate-300 text-slate-600 font-bold text-sm hover:bg-slate-50">Batal</button>
+            <button value="ya" class="flex-1 py-3 rounded-xl text-white font-extrabold text-sm shadow-md ${bahaya ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}">${tombol}</button>
+          </form></div>`;
+        d.onclick = e => { if (e.target === d) d.close('batal'); };
+        d.onclose = () => { d.remove(); selesai(d.returnValue === 'ya'); };
+        document.body.appendChild(d);
+        d.showModal();
+      });
+    }
+
+    // Ganti gelembung validasi bawaan browser
+    document.addEventListener('invalid', e => {
+      e.preventDefault();
+      const el = e.target;
+      if (el.form.querySelector(':invalid') !== el) return;
+      el.focus();
+      showToast(el.id === 'set-pinAdmin' ? 'PIN minimal 6 karakter.' : 'Mohon lengkapi isian dengan benar.', 'warning');
+    }, true);
 
     function setLoading(show, text = 'Memproses data...') {
       const el = document.getElementById('loading-overlay');
@@ -673,11 +720,15 @@
       document.getElementById('current-date-label').innerText = new Date().toLocaleDateString('id-ID', opts);
 
       updateKategoriOptions();
+      if (sessionStorage.getItem('broilerfin_keluar')) {
+        sessionStorage.removeItem('broilerfin_keluar');
+        showToast('Anda telah logout.', 'info');
+      }
       loadData();
     });
 
     // Muat Data dari database (API Vercel)
-    function loadData() {
+    function loadData(baruLogin) {
       if (!pin) return;
       kirim('Menyinkronkan data...', 'load', null, res => {
         appState.transaksi = res.transaksi;
@@ -691,6 +742,7 @@
         document.getElementById('user-name-label').innerText = res.pengaturan.pemilik;
         closeAuthModal();
         refreshUI();
+        if (baruLogin) showToast('Selamat datang, ' + res.pengaturan.pemilik + '!');
       });
     }
 
@@ -879,8 +931,8 @@
     }
 
     // Hapus Transaksi
-    function handleDelete(id) {
-      if (!confirm('Hapus transaksi ini?')) return;
+    async function handleDelete(id) {
+      if (!await konfirmasi({ judul: 'Hapus transaksi?', pesan: 'Data yang dihapus tidak bisa dikembalikan.', tombol: 'Ya, Hapus', icon: 'fa-trash-can', bahaya: true })) return;
       kirim('Menghapus transaksi...', 'delete', { id }, () => {
         appState.transaksi = appState.transaksi.filter(t => t.id !== id);
         showToast('Transaksi dihapus!', 'info');
@@ -948,9 +1000,10 @@
     }
 
     // Auth Modal (Login / Logout)
-    function openAuthModal() {
+    async function openAuthModal() {
       if (appState.isLoggedIn) {
-        if (!confirm('Yakin ingin logout?')) return;
+        if (!await konfirmasi({ judul: 'Keluar dari akun?', pesan: 'Anda perlu memasukkan PIN lagi untuk masuk.', tombol: 'Ya, Logout', icon: 'fa-right-from-bracket' })) return;
+        sessionStorage.setItem('broilerfin_keluar', '1');
         sessionStorage.removeItem('broilerfin_pin');
         location.reload();
         return;
@@ -969,7 +1022,8 @@
 
     function processLogin() {
       pin = document.getElementById('login-pin-input').value;
-      loadData();
+      if (!pin) return showToast('PIN belum diisi.', 'warning');
+      loadData(true);
     }
 
     // ========== CETAK PDF: REKAP TRANSAKSI ==========
