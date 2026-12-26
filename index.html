@@ -1014,7 +1014,7 @@
     const belumTersimpan = t => String(t.id).startsWith('tmp-');
 
     // Simpan Transaksi (baru maupun edit)
-    function handleSaveTransaksi(e) {
+    async function handleSaveTransaksi(e) {
       e.preventDefault();
       if (!appState.isLoggedIn) return openAuthModal();
       const data = {
@@ -1028,14 +1028,22 @@
       if (!data.jumlah) return showToast('Nominal harus lebih dari 0.', 'warning');
       if (editId) return simpanEdit(data);
 
-      const item = { id: 'tmp-' + Date.now() + Math.random(), ...data };
+      // Data yang persis sama harus disetujui dulu
+      const kembar = appState.transaksi.find(t => Object.keys(data).every(k => String(t[k]).trim() === String(data[k])));
+      if (kembar && !await konfirmasi({ judul: 'Data yang sama sudah ada', pesan: ringkasan(kembar) + '<br><br>Tetap simpan sekali lagi?', tombol: 'Ya, Simpan', icon: 'fa-copy' })) return;
+
+      // Nomor unik per input: kiriman yang terulang dikenali server
+      const idBaru = 'TRX-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const item = { id: 'tmp-' + idBaru, ...data };
       appState.transaksi.unshift(item);
       resetInputForm();
       refreshUI();
       showToast('Transaksi disimpan.');
       antrekan(async () => {
-        const res = await api('save', data);
+        const res = await api('save', { ...data, idBaru, paksa: !!kembar });
         if (editId === item.id) editId = res.id;
+        // Server menolak kiriman ganda dan mengembalikan nomor yang sudah ada
+        if (appState.transaksi.some(t => t !== item && t.id === res.id)) appState.transaksi = appState.transaksi.filter(t => t !== item);
         item.id = res.id;
       }, () => { appState.transaksi = appState.transaksi.filter(t => t !== item); });
     }
