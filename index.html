@@ -144,14 +144,11 @@
           <span class="sidebar-text whitespace-nowrap">Beranda</span>
         </button>
 
-        <button onclick="navigate('input')" data-nav="input" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-semibold text-sm transition-all hover-btn text-emerald-100 hover:bg-emerald-800/70">
-          <i class="fa-solid fa-circle-plus w-5 text-center text-base"></i>
-          <span class="sidebar-text whitespace-nowrap">Input Transaksi</span>
-        </button>
+
 
         <button onclick="navigate('rekap')" data-nav="rekap" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-semibold text-sm transition-all hover-btn text-emerald-100 hover:bg-emerald-800/70">
           <i class="fa-solid fa-table-list w-5 text-center text-base"></i>
-          <span class="sidebar-text whitespace-nowrap">Rekap Transaksi</span>
+          <span class="sidebar-text whitespace-nowrap">Kelola Periode</span>
         </button>
 
         <button onclick="navigate('laporan')" data-nav="laporan" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-semibold text-sm transition-all hover-btn text-emerald-100 hover:bg-emerald-800/70">
@@ -229,7 +226,7 @@
                   <h3 class="text-2xl md:text-3xl font-extrabold tracking-tight">Ringkasan Keuangan Kandang</h3>
                   <p class="text-emerald-100 text-sm mt-1">Pantau arus kas pakan, DOC, obat, dan hasil panen secara real-time.</p>
                 </div>
-                <button onclick="navigate('input')" class="hover-btn bg-amber-400 hover:bg-amber-300 text-farm-950 font-extrabold px-5 py-3 rounded-2xl shadow-lg flex items-center justify-center gap-2 shrink-0 text-sm">
+                <button onclick="navigate('rekap')" class="hover-btn bg-amber-400 hover:bg-amber-300 text-farm-950 font-extrabold px-5 py-3 rounded-2xl shadow-lg flex items-center justify-center gap-2 shrink-0 text-sm">
                   <i class="fa-solid fa-plus"></i> Catat Transaksi
                 </button>
               </div>
@@ -339,6 +336,8 @@
                 <p class="text-emerald-100 text-xs mt-1">Catat pemasukan atau pengeluaran kandang dengan cepat dan akurat.</p>
               </div>
 
+              <button type="button" onclick="navigate('rekap', true)" class="px-6 pt-4 text-sm font-bold text-farm-700 hover:underline"><i class="fa-solid fa-arrow-left mr-1"></i> Kembali ke periode</button>
+
               <form id="form-transaksi" onsubmit="handleSaveTransaksi(event)" class="p-6 space-y-5">
                 <!-- Pilihan Jenis (Radio Cards) -->
                 <div>
@@ -368,7 +367,7 @@
                   <!-- Periode -->
                   <div>
                     <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Periode Kandang</label>
-                    <input type="text" id="trx-periode" value="Periode 1" required placeholder="Contoh: Periode 1" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-farm-500 focus:border-farm-500 text-sm font-medium">
+                    <select id="trx-periode" required class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-farm-500 focus:border-farm-500 text-sm font-medium bg-white"></select>
                   </div>
                 </div>
 
@@ -397,7 +396,7 @@
 
                 <!-- Tombol Submit -->
                 <div class="pt-2 flex gap-3">
-                  <button type="reset" onclick="batalEdit(); setTimeout(updateKategoriOptions, 10)" class="hover-btn px-5 py-3.5 rounded-xl border border-slate-300 text-slate-600 font-bold text-sm">
+                  <button type="reset" onclick="batalEdit(); setTimeout(() => { updateKategoriOptions(); isiFormPeriode(); }, 10)" class="hover-btn px-5 py-3.5 rounded-xl border border-slate-300 text-slate-600 font-bold text-sm">
                     Reset
                   </button>
                   <button type="submit" class="hover-btn flex-1 bg-farm-600 hover:bg-farm-700 text-white py-3.5 rounded-xl font-extrabold text-sm shadow-lg flex items-center justify-center gap-2">
@@ -410,9 +409,26 @@
 
           <!-- ========== HALAMAN: REKAP TRANSAKSI (CETAK PDF) ========== -->
           <section id="page-rekap" class="page-section hidden fade-in space-y-5">
+            <div id="daftar-periode" class="space-y-4">
+              <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-lg font-extrabold text-slate-800">Daftar Periode</h3>
+                  <p class="text-xs text-slate-500">Pilih periode untuk mencatat dan melihat transaksinya.</p>
+                </div>
+                <div class="flex gap-2">
+                  <select id="filter-tahun" aria-label="Filter tahun" onchange="renderPeriode()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-farm-500"><option value="">Semua Tahun</option></select>
+                  <button onclick="tambahPeriode()" class="hover-btn bg-farm-600 hover:bg-farm-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-md"><i class="fa-solid fa-plus"></i> Tambah Periode</button>
+                </div>
+              </div>
+              <div id="kartu-periode" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+            </div>
+
+            <div id="detail-periode" class="hidden space-y-5">
+              <button type="button" onclick="periodeAktif = null; renderRekapTable()" class="text-sm font-bold text-farm-700 hover:underline"><i class="fa-solid fa-arrow-left mr-1"></i> Daftar Periode</button>
+
             <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover-card flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <h3 class="text-lg font-extrabold text-slate-800">Rekap Seluruh Transaksi</h3>
+                <h3 class="text-lg font-extrabold text-slate-800" id="judul-periode">Periode</h3>
                 <p class="text-xs text-slate-500">Filter berdasarkan jenis atau cari keterangan, lalu cetak ke PDF.</p>
               </div>
               <div class="flex flex-col sm:flex-row gap-2">
@@ -420,13 +436,13 @@
                 <i class="fa-solid fa-plus"></i> Tambah Transaksi
               </button>
               <button onclick="exportRekapPDF()" class="hover-btn bg-rose-600 hover:bg-rose-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-md">
-                <i class="fa-solid fa-file-pdf"></i> Cetak PDF Rekap
+                <i class="fa-solid fa-file-pdf"></i> Cetak PDF
               </button>
               </div>
             </div>
 
             <!-- Filter Bar -->
-            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div class="relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
                 <input type="search" id="filter-search" name="cari-transaksi" autocomplete="off" oninput="renderRekapTable()" placeholder="Cari keterangan/kategori..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-farm-500">
@@ -436,8 +452,6 @@
                 <option value="Pemasukan">Hanya Pemasukan</option>
                 <option value="Pengeluaran">Hanya Pengeluaran</option>
               </select>
-              <select id="filter-tahun" aria-label="Filter tahun" onchange="renderRekapTable()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-farm-500"><option value="">Semua Tahun</option></select>
-              <input type="search" id="filter-periode" name="cari-periode" autocomplete="off" oninput="renderRekapTable()" placeholder="Filter Periode (mis: Periode 1)" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-farm-500">
             </div>
 
             <!-- Tabel Rekap -->
@@ -462,6 +476,7 @@
                 </table>
               </div>
             </div>
+                      </div>
           </section>
 
           <!-- ========== HALAMAN: LAPORAN LABA RUGI (CETAK PDF) ========== -->
@@ -568,12 +583,9 @@
     </button>
     <button onclick="navigate('rekap')" data-bnav="rekap" class="bnav-btn flex flex-col items-center gap-1 py-1.5 px-3 rounded-xl text-slate-400 font-medium text-[10px] transition-all">
       <i class="fa-solid fa-table-list text-lg"></i>
-      <span>Rekap</span>
+      <span>Periode</span>
     </button>
-    <!-- Tombol Tengah Menonjol (Input) -->
-    <button onclick="navigate('input')" data-bnav="input" class="bnav-btn -mt-6 w-14 h-14 rounded-full bg-gradient-to-tr from-farm-700 to-emerald-500 text-white shadow-xl flex items-center justify-center border-4 border-white hover-btn">
-      <i class="fa-solid fa-plus text-2xl"></i>
-    </button>
+    
     <button onclick="navigate('laporan')" data-bnav="laporan" class="bnav-btn flex flex-col items-center gap-1 py-1.5 px-3 rounded-xl text-slate-400 font-medium text-[10px] transition-all">
       <i class="fa-solid fa-chart-pie text-lg"></i>
       <span>Laporan</span>
@@ -859,15 +871,17 @@
     window.addEventListener('online', sinkron);
 
     // Navigasi Antar Halaman
-    function navigate(pageId) {
+    function navigate(pageId, tetap) {
+      if (pageId === 'rekap' && !tetap) periodeAktif = null; // dari menu: tampilkan daftar
+      if (pageId === 'input' && !periodeAktif && !editId) pageId = 'rekap';
       if (!appState.isLoggedIn && pageId !== 'beranda') return openAuthModal();
       document.querySelectorAll('.page-section').forEach(sec => sec.classList.add('hidden'));
       document.getElementById('page-' + pageId).classList.remove('hidden');
 
       const titles = {
         beranda: 'Beranda',
-        input: 'Input Transaksi',
-        rekap: 'Rekap Transaksi',
+        input: 'Transaksi',
+        rekap: 'Kelola Periode',
         laporan: 'Laporan Laba Rugi',
         pengaturan: 'Pengaturan'
       };
@@ -878,7 +892,7 @@
 
       // Update Sidebar Aktif
       document.querySelectorAll('.nav-btn').forEach(btn => {
-        if (btn.dataset.nav === pageId) {
+        if (btn.dataset.nav === (pageId === 'input' ? 'rekap' : pageId)) {
           btn.classList.add('bg-emerald-700/80', 'text-white', 'shadow-md');
           btn.classList.remove('text-emerald-100');
         } else {
@@ -889,7 +903,6 @@
 
       // Update Bottom Nav Aktif
       document.querySelectorAll('.bnav-btn').forEach(btn => {
-        if (btn.dataset.bnav === 'input') return;
         if (btn.dataset.bnav === pageId) {
           btn.classList.add('text-farm-600', 'font-bold');
           btn.classList.remove('text-slate-400', 'font-medium');
@@ -900,6 +913,7 @@
       });
 
       if (pageId !== 'input') batalEdit();
+      else isiFormPeriode();
       if (pageId === 'rekap') renderRekapTable();
       if (pageId === 'laporan') renderLaporan();
     }
@@ -1052,11 +1066,12 @@
     function simpanEdit(data) {
       const item = appState.transaksi.find(t => String(t.id) === editId);
       batalEdit();
+      if (item) periodeAktif = periodeDari(item);
       if (!item) return showToast('Transaksi ini sudah tidak ada.', 'warning');
       const { id, ...lama } = item;
       Object.assign(item, data);
       refreshUI();
-      navigate('rekap');
+      navigate('rekap', true);
       showToast('Perubahan disimpan.');
       antrekan(async () => {
         if (!belumTersimpan(item)) await api('update', { ...data, id: item.id });
@@ -1075,7 +1090,7 @@
       aturModeForm(false);
       resetInputForm();
       document.getElementById('trx-tanggal').value = new Date().toLocaleDateString('en-CA');
-      document.getElementById('trx-periode').value = 'Periode 1';
+      isiFormPeriode();
     }
 
     function ringkasan(t) {
@@ -1109,19 +1124,18 @@
     function getFilteredTransaksi() {
       const q = (document.getElementById('filter-search').value || '').toLowerCase();
       const jenis = document.getElementById('filter-jenis').value;
-      const periode = (document.getElementById('filter-periode').value || '').toLowerCase();
 
-      const tahun = isiPilihan('filter-tahun', 'Semua Tahun', appState.transaksi.map(tahunDari), String(new Date().getFullYear()));
 
       return appState.transaksi.filter(t => {
         const matchQ = t.keterangan.toLowerCase().includes(q) || t.kategori.toLowerCase().includes(q);
         const matchJ = jenis === 'Semua' || t.jenis === jenis;
-        const matchP = !periode || (t.periode || '').toLowerCase().includes(periode);
-        return matchQ && matchJ && matchP && (!tahun || tahunDari(t) === tahun);
+        const matchP = periodeDari(t) === periodeAktif;
+        return matchQ && matchJ && matchP;
       }).reverse(); // input paling awal di atas
     }
 
     function renderRekapTable() {
+      renderPeriode();
       const tbody = document.getElementById('rekap-table-body');
       const data = getFilteredTransaksi();
       if (data.length === 0) {
@@ -1169,6 +1183,75 @@
       antrekan(async () => {
         if (!belumTersimpan(item)) await api('delete', { id: item.id });
       }, () => appState.transaksi.splice(i, 0, item));
+    }
+
+    // ========== KELOLA PERIODE ==========
+    let periodeAktif = null;
+    const periodeTersimpan = () => String(appState.pengaturan.periodeList || '').split('|').filter(Boolean);
+    const semuaPeriode = () => [...new Set([...periodeTersimpan(), ...appState.transaksi.map(periodeDari)])]
+      .sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+
+    function isiFormPeriode() {
+      const el = document.getElementById('trx-periode');
+      el.innerHTML = semuaPeriode().map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      if (periodeAktif) el.value = periodeAktif;
+    }
+
+    function renderPeriode() {
+      document.getElementById('daftar-periode').classList.toggle('hidden', !!periodeAktif);
+      document.getElementById('detail-periode').classList.toggle('hidden', !periodeAktif);
+      if (periodeAktif) document.getElementById('judul-periode').innerText = periodeAktif;
+
+      const tahun = isiPilihan('filter-tahun', 'Semua Tahun', appState.transaksi.map(tahunDari), String(new Date().getFullYear()));
+      document.getElementById('kartu-periode').innerHTML = semuaPeriode().map((nama, i) => {
+        const trx = appState.transaksi.filter(t => periodeDari(t) === nama);
+        // Periode kosong selalu tampil agar bisa diisi
+        if (tahun && trx.length && !trx.some(t => tahunDari(t) === tahun)) return '';
+        const total = jenis => trx.filter(t => t.jenis === jenis).reduce((n, t) => n + Number(t.jumlah), 0);
+        const masuk = total('Pemasukan'), keluar = total('Pengeluaran');
+        return `<div class="bg-white rounded-2xl border border-slate-200/80 p-5 hover-card">
+          <div class="flex justify-between items-center"><b class="text-lg text-slate-800">${esc(nama)}</b>
+            <span class="text-xs font-bold text-slate-500">${trx.length} transaksi</span></div>
+          <p class="text-xs text-slate-500 mt-3">Pemasukan: <b class="text-emerald-600">${formatRp(masuk)}</b></p>
+          <p class="text-xs text-slate-500 mt-1">Pengeluaran: <b class="text-rose-600">${formatRp(keluar)}</b></p>
+          <p class="text-xs text-slate-500 mt-1">Laba / Rugi: <b class="text-slate-800">${formatRp(masuk - keluar)}</b></p>
+          <div class="flex gap-2 mt-4">
+            <button onclick="kelolaPeriode(${i})" class="hover-btn flex-1 py-2.5 rounded-xl bg-farm-600 hover:bg-farm-700 text-white font-bold text-sm"><i class="fa-solid fa-folder-open mr-1"></i> Kelola</button>
+            <button onclick="hapusPeriode(${i})" title="${trx.length ? 'Tidak bisa dihapus, sudah ada transaksi' : 'Hapus periode'}" class="hover-btn px-4 py-2.5 rounded-xl font-bold text-sm ${trx.length ? 'bg-slate-100 text-slate-400' : 'bg-rose-50 text-rose-600'}"><i class="fa-solid ${trx.length ? 'fa-lock' : 'fa-trash-can'}"></i> Hapus</button>
+          </div>
+        </div>`;
+      }).join('') || '<p class="text-sm text-slate-400">Belum ada periode. Klik Tambah Periode.</p>';
+    }
+
+    function kelolaPeriode(i) {
+      periodeAktif = semuaPeriode()[i];
+      document.getElementById('filter-search').value = '';
+      document.getElementById('filter-jenis').value = 'Semua';
+      renderRekapTable();
+    }
+
+    function ubahDaftarPeriode(aksi, nama, daftar) {
+      const lama = appState.pengaturan.periodeList;
+      appState.pengaturan.periodeList = daftar.join('|');
+      refreshUI();
+      antrekan(() => api(aksi, { nama }), () => { appState.pengaturan.periodeList = lama; });
+    }
+
+    function tambahPeriode() {
+      const nomor = Math.max(0, ...semuaPeriode().map(p => Number((p.match(/\d+$/) || [0])[0])));
+      const nama = 'Periode ' + (nomor + 1);
+      showToast(nama + ' ditambahkan.');
+      ubahDaftarPeriode('periodeTambah', nama, [...periodeTersimpan(), nama]);
+    }
+
+    async function hapusPeriode(i) {
+      const nama = semuaPeriode()[i];
+      const terisi = () => appState.transaksi.some(t => periodeDari(t) === nama);
+      if (terisi()) return showToast(nama + ' sudah berisi transaksi, tidak bisa dihapus.', 'warning');
+      if (!await konfirmasi({ judul: 'Hapus periode?', pesan: esc(nama) + ' belum berisi transaksi.', tombol: 'Ya, Hapus', icon: 'fa-trash-can', bahaya: true })) return;
+      if (terisi()) return;
+      showToast(nama + ' dihapus.', 'info');
+      ubahDaftarPeriode('periodeHapus', nama, periodeTersimpan().filter(p => p !== nama));
     }
 
     // Umur ayam dihitung dari tanggal pembelian DOC pertama di tiap periode
@@ -1390,7 +1473,7 @@
       doc.setFontSize(10);
       doc.setTextColor(100);
       doc.text(appState.pengaturan.alamat, 14, 24);
-      doc.text('Rekap Transaksi Keuangan Peternakan Ayam Broiler', 14, 30);
+      doc.text('Rekap Transaksi Keuangan Peternakan Ayam Broiler - ' + periodeAktif, 14, 30);
 
       const rows = data.map((t, i) => [
         i + 1,
@@ -1410,7 +1493,7 @@
         styles: { fontSize: 8.5 }
       });
 
-      bukaPratinjau(doc, 'Rekap_Transaksi_BroilerFin.pdf', 'Rekap Transaksi Keuangan Peternakan Ayam Broiler',
+      bukaPratinjau(doc, 'Rekap_Transaksi_BroilerFin.pdf', 'Rekap Transaksi Keuangan Peternakan Ayam Broiler - ' + periodeAktif,
         ['No', 'Tanggal', 'Periode', 'Jenis', 'Kategori', 'Keterangan', 'Jumlah'], rows, 6);
     }
 
