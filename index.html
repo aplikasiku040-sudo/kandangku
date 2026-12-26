@@ -823,6 +823,41 @@
       }
     }
 
+    // Sinkron otomatis antar perangkat (selama aplikasi terbuka di layar)
+    const JEDA_SINKRON = 15000;
+    let sedangSinkron = false;
+
+    // Tunda bila pengguna sedang mengerjakan sesuatu agar isiannya tidak tertimpa
+    function bolehSinkron() {
+      return pin && appState.isLoggedIn && !document.hidden && !editId && !sedangSimpan &&
+        document.getElementById('loading-overlay').classList.contains('hidden') &&
+        document.getElementById('page-pengaturan').classList.contains('hidden') &&
+        !document.querySelector('dialog.konfirmasi') &&
+        document.activeElement?.id !== 'target-panen';
+    }
+
+    async function sinkron() {
+      if (sedangSinkron || !bolehSinkron()) return;
+      sedangSinkron = true;
+      const versiAwal = versiData;
+      try {
+        const res = await api('load');
+        if (versiAwal !== versiData || !bolehSinkron()) return;
+        if (JSON.stringify([res.transaksi, res.pengaturan]) !== JSON.stringify([appState.transaksi, appState.pengaturan])) terapkan(res);
+        status('Google Sheets Aktif');
+      } catch (err) {
+        if (err.message === 'PIN salah.') { sessionStorage.clear(); return location.reload(); }
+        status('Belum tersinkron');
+      } finally {
+        sedangSinkron = false;
+      }
+    }
+
+    setInterval(sinkron, JEDA_SINKRON);
+    document.addEventListener('visibilitychange', sinkron);
+    window.addEventListener('focus', sinkron);
+    window.addEventListener('online', sinkron);
+
     // Navigasi Antar Halaman
     function navigate(pageId) {
       if (!appState.isLoggedIn && pageId !== 'beranda') return openAuthModal();
