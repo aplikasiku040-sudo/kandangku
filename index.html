@@ -376,7 +376,7 @@
                   <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Nominal (Rp)</label>
                   <div class="relative">
                     <span class="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400">Rp</span>
-                    <input type="number" id="trx-jumlah" min="1" required placeholder="0" class="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-farm-500 focus:border-farm-500 text-base font-extrabold text-slate-800">
+                    <input type="text" inputmode="numeric" autocomplete="off" maxlength="19" oninput="formatRibuan(this)" id="trx-jumlah" required placeholder="0" class="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-farm-500 focus:border-farm-500 text-base font-extrabold text-slate-800">
                   </div>
                 </div>
 
@@ -647,6 +647,16 @@
 
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
+    // Titik ribuan saat mengetik, posisi kursor dipertahankan
+    function formatRibuan(el) {
+      let sisa = el.value.slice(0, el.selectionStart).replace(/\D/g, '').length;
+      const angka = el.value.replace(/\D/g, '').slice(0, 15);
+      el.value = angka ? Number(angka).toLocaleString('id-ID') : '';
+      let pos = 0;
+      while (sisa > 0 && pos < el.value.length) if (/\d/.test(el.value[pos++])) sisa--;
+      el.setSelectionRange(pos, pos);
+    }
+
     // Format Rupiah
     function formatRp(num) {
       return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
@@ -868,10 +878,11 @@
         periode: document.getElementById('trx-periode').value.trim() || 'Periode 1',
         jenis: document.querySelector('input[name="jenis"]:checked').value,
         kategori: document.getElementById('trx-kategori').value,
-        jumlah: Number(document.getElementById('trx-jumlah').value),
+        jumlah: Number(document.getElementById('trx-jumlah').value.replace(/\D/g, '')),
         keterangan: document.getElementById('trx-keterangan').value.trim()
       };
 
+      if (!data.jumlah) return showToast('Nominal harus lebih dari 0.', 'warning');
       kirim('Menyimpan...', 'save', data, res => {
         appState.transaksi.unshift({ id: res.id, ...data });
         showToast(res.message);
@@ -1026,6 +1037,47 @@
       loadData(true);
     }
 
+    // ========== PRATINJAU PDF DI TAB BARU ==========
+    function bukaPratinjau(doc, namaFile, judul, head, body, kolomAngka) {
+      const w = window.open('', '_blank');
+      if (!w) return showToast('Izinkan pop-up untuk situs ini, lalu coba lagi.', 'warning');
+      const url = URL.createObjectURL(doc.output('blob'));
+      const baris = (cells, tag) => '<tr>' + cells.map((c, i) => {
+        const o = c !== null && typeof c === 'object' ? c : { content: c };
+        const st = o.styles || {};
+        const css = (st.fillColor ? `background:rgb(${st.fillColor});` : '') + (st.textColor ? 'color:#fff;' : '') +
+          (st.fontStyle ? 'font-weight:700;' : '') + (i === kolomAngka ? 'text-align:right;white-space:nowrap;' : '');
+        return `<${tag} colspan="${o.colSpan || 1}" style="${css}">${esc(o.content)}</${tag}>`;
+      }).join('') + '</tr>';
+      w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(judul)}</title>
+        <style>
+          body { margin: 0; background: #e2e8f0; font: 13px system-ui, sans-serif; color: #1e293b; }
+          nav { position: sticky; top: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; background: #064e3b; }
+          nav > * { border: 0; border-radius: 10px; padding: 10px 18px; font: 700 13px system-ui, sans-serif; cursor: pointer; text-decoration: none; color: #fff; }
+          main { max-width: 800px; margin: 20px auto; padding: 32px; background: #fff; overflow-x: auto; box-shadow: 0 8px 30px rgba(0,0,0,.12); }
+          h1 { margin: 0; font-size: 20px; color: #065f46; }
+          p { margin: 4px 0; color: #64748b; }
+          table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+          th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; }
+          th { background: #065f46; color: #fff; }
+          * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+          @media print { nav { display: none; } body { background: #fff; } main { margin: 0; padding: 0; max-width: none; box-shadow: none; } }
+        </style></head><body>
+        <nav>
+          <button style="background:#0284c7" onclick="window.print()">🖨️ Cetak</button>
+          <a style="background:#059669" href="${url}" download="${namaFile}">💾 Simpan</a>
+          <button style="background:#e11d48" onclick="window.close()">✖ Tutup</button>
+        </nav>
+        <main>
+          <h1>${esc(appState.pengaturan.namaUsaha.toUpperCase())}</h1>
+          <p>${esc(appState.pengaturan.alamat)}</p>
+          <p>${esc(judul)}</p>
+          <table><thead>${baris(head, 'th')}</thead><tbody>${body.map(r => baris(r, 'td')).join('')}</tbody></table>
+        </main></body></html>`);
+      w.document.close();
+    }
+
     // ========== CETAK PDF: REKAP TRANSAKSI ==========
     function exportRekapPDF() {
       const { jsPDF } = window.jspdf;
@@ -1057,8 +1109,8 @@
         styles: { fontSize: 8.5 }
       });
 
-      doc.save('Rekap_Transaksi_BroilerFin.pdf');
-      showToast('PDF Rekap berhasil diunduh!', 'success');
+      bukaPratinjau(doc, 'Rekap_Transaksi_BroilerFin.pdf', 'Rekap Transaksi Keuangan Peternakan Ayam Broiler',
+        ['Tanggal', 'Periode', 'Jenis', 'Kategori', 'Keterangan', 'Jumlah'], rows, 5);
     }
 
     // ========== CETAK PDF: LAPORAN LABA RUGI ==========
@@ -1109,8 +1161,8 @@
         columnStyles: { 1: { halign: 'right' } }
       });
 
-      doc.save('Laporan_Laba_Rugi_BroilerFin.pdf');
-      showToast('PDF Laporan berhasil diunduh!', 'success');
+      bukaPratinjau(doc, 'Laporan_Laba_Rugi_BroilerFin.pdf', 'Laporan Laba Rugi Usaha Peternakan Ayam Broiler',
+        ['Keterangan Kategori', 'Nominal'], body, 1);
     }
   </script>
 </body>
