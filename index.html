@@ -411,14 +411,14 @@
             <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div class="relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                <input type="text" id="filter-search" oninput="renderRekapTable()" placeholder="Cari keterangan/kategori..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-farm-500">
+                <input type="search" id="filter-search" name="cari-transaksi" autocomplete="off" oninput="renderRekapTable()" placeholder="Cari keterangan/kategori..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-farm-500">
               </div>
               <select id="filter-jenis" onchange="renderRekapTable()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-farm-500">
                 <option value="Semua">Semua Jenis</option>
                 <option value="Pemasukan">Hanya Pemasukan</option>
                 <option value="Pengeluaran">Hanya Pengeluaran</option>
               </select>
-              <input type="text" id="filter-periode" oninput="renderRekapTable()" placeholder="Filter Periode (mis: Periode 1)" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-farm-500">
+              <input type="search" id="filter-periode" name="cari-periode" autocomplete="off" oninput="renderRekapTable()" placeholder="Filter Periode (mis: Periode 1)" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-farm-500">
             </div>
 
             <!-- Tabel Rekap -->
@@ -514,11 +514,11 @@
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Alamat Kandang</label>
-                  <input type="text" id="set-alamat" required class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-farm-500 text-sm font-medium">
+                  <input type="text" id="set-alamat" autocomplete="off" required class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-farm-500 text-sm font-medium">
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">PIN Login Admin (min. 6 karakter)</label>
-                  <input type="password" id="set-pinAdmin" required minlength="6" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-farm-500 text-sm font-medium">
+                  <input type="text" id="set-pinAdmin" autocomplete="off" autocapitalize="off" spellcheck="false" style="-webkit-text-security:disc" required minlength="6" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-farm-500 text-sm font-medium">
                 </div>
 
                 <div class="pt-3 flex justify-end">
@@ -570,7 +570,7 @@
         <p class="text-emerald-200 text-xs mt-1">Masukkan PIN Admin</p>
       </div>
       <div class="p-6 space-y-4">
-        <input type="password" id="login-pin-input" placeholder="••••" maxlength="64" class="w-full text-center tracking-widest text-2xl font-extrabold py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-farm-500">
+        <input type="text" id="login-pin-input" autocomplete="off" autocapitalize="off" spellcheck="false" style="-webkit-text-security:disc" placeholder="••••" maxlength="64" class="w-full text-center tracking-widest text-2xl font-extrabold py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-farm-500">
         <div class="flex gap-2">
           <button onclick="closeAuthModal()" class="hover-btn flex-1 py-3 rounded-xl border border-slate-300 text-slate-600 font-bold text-sm">Batal</button>
           <button onclick="processLogin()" class="hover-btn flex-1 py-3 rounded-xl bg-farm-600 hover:bg-farm-700 text-white font-extrabold text-sm shadow-md">Masuk</button>
