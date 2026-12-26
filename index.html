@@ -131,13 +131,9 @@
     <!-- ==================== SIDEBAR (PC - FULL SAMPAI ATAS) ==================== -->
     <aside id="sidebar" class="hidden md:flex flex-col w-64 bg-gradient-to-b from-farm-900 via-farm-800 to-emerald-950 text-white shadow-2xl z-30 shrink-0 h-full">
       <!-- Logo Brand di Sidebar Atas -->
-      <div class="h-16 flex items-center px-5 border-b border-emerald-700/50 gap-3 shrink-0">
+      <div class="h-16 flex items-center justify-center border-b border-emerald-700/50 gap-3 shrink-0">
         <div class="w-10 h-10 rounded-xl bg-amber-400 text-farm-900 flex items-center justify-center shadow-lg shrink-0 hover-btn">
           <i class="fa-solid fa-feather-pointed text-xl"></i>
-        </div>
-        <div class="sidebar-text overflow-hidden whitespace-nowrap">
-          <h1 class="font-extrabold text-lg tracking-tight leading-none text-white">BroilerFin</h1>
-          <p class="text-[11px] text-emerald-200 mt-0.5 font-medium" id="sidebar-subtitle">Kandang Berkah Jaya</p>
         </div>
       </div>
 
@@ -199,7 +195,7 @@
             <p class="font-extrabold text-slate-800 text-base md:text-lg leading-tight flex items-center gap-2">
               <i class="fa-solid fa-feather-pointed text-farm-600"></i> BroilerFin
             </p>
-            <p class="text-[11px] text-slate-500 hidden sm:block" id="topbar-usaha">Kandang Berkah Jaya</p>
+            <p class="text-[11px] text-slate-500 leading-tight" id="topbar-usaha">Kandang Berkah Jaya</p>
           </div>
         </div>
 
@@ -209,9 +205,8 @@
             <span class="text-xs font-bold text-slate-700" id="user-name-label">Mode Tamu</span>
             <span class="text-[10px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full" id="user-role-badge">Belum Login</span>
           </div>
-          <button id="auth-btn" onclick="openAuthModal()" class="hover-btn bg-farm-600 hover:bg-farm-700 text-white px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 shadow-sm">
+          <button id="auth-btn" onclick="openAuthModal()" title="Login" aria-label="Login" class="hover-btn w-10 h-10 shrink-0 rounded-full bg-farm-600 hover:bg-farm-700 text-white flex items-center justify-center shadow-sm">
             <i class="fa-solid fa-right-to-bracket"></i>
-            <span id="auth-btn-text">Login</span>
           </button>
         </div>
       </header>
@@ -761,7 +756,10 @@
         document.getElementById('user-role-badge').innerText = 'Akses Baca/Tulis';
         sessionStorage.setItem('broilerfin_pin', pin);
         document.getElementById('connection-status').innerText = 'Google Sheets Aktif';
-        document.getElementById('auth-btn-text').innerText = 'Logout';
+        const tombol = document.getElementById('auth-btn');
+        tombol.title = 'Logout';
+        tombol.setAttribute('aria-label', 'Logout');
+        tombol.querySelector('i').className = 'fa-solid fa-right-from-bracket';
         document.getElementById('user-name-label').innerText = res.pengaturan.pemilik;
         closeAuthModal();
         refreshUI();
@@ -838,7 +836,6 @@
     // Refresh Semua Tampilan Data
     function refreshUI() {
       // Update nama usaha
-      document.getElementById('sidebar-subtitle').innerText = appState.pengaturan.namaUsaha;
       document.getElementById('topbar-usaha').innerText = appState.pengaturan.namaUsaha;
       
       // Isi form pengaturan
