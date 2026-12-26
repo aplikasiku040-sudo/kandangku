@@ -1038,7 +1038,7 @@
       const jenis = document.getElementById('filter-jenis').value;
       const periode = (document.getElementById('filter-periode').value || '').toLowerCase();
 
-      const tahun = isiPilihan('filter-tahun', 'Semua Tahun', appState.transaksi.map(tahunDari));
+      const tahun = isiPilihan('filter-tahun', 'Semua Tahun', appState.transaksi.map(tahunDari), String(new Date().getFullYear()));
 
       return appState.transaksi.filter(t => {
         const matchQ = t.keterangan.toLowerCase().includes(q) || t.kategori.toLowerCase().includes(q);
@@ -1096,10 +1096,12 @@
 
     // Render Laporan Laba Rugi
     // Isi pilihan filter dari data yang ada, pilihan pengguna dipertahankan
-    function isiPilihan(id, label, daftar) {
+    function isiPilihan(id, label, daftar, awal = '') {
       const el = document.getElementById(id);
-      const dipilih = el.value;
-      const unik = [...new Set(daftar)].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+      // Nilai awal hanya dipakai saat pertama kali, setelah itu ikut pilihan pengguna
+      const dipilih = el.dataset.siap ? el.value : awal;
+      el.dataset.siap = '1';
+      const unik = [...new Set(awal ? [...daftar, awal] : daftar)].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
       el.innerHTML = `<option value="">${label}</option>` + unik.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
       el.value = unik.includes(dipilih) ? dipilih : '';
       return el.value;
@@ -1108,7 +1110,7 @@
     const periodeDari = t => String(t.periode || 'Periode 1').trim();
 
     function getDataLaporan() {
-      const tahun = isiPilihan('lap-tahun', 'Semua Tahun', appState.transaksi.map(tahunDari));
+      const tahun = isiPilihan('lap-tahun', 'Semua Tahun', appState.transaksi.map(tahunDari), String(new Date().getFullYear()));
       const periode = isiPilihan('lap-periode', 'Semua Periode', appState.transaksi.map(periodeDari));
       return appState.transaksi.filter(t => (!tahun || tahunDari(t) === tahun) && (!periode || periodeDari(t) === periode));
     }
