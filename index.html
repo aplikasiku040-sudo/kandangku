@@ -505,9 +505,6 @@
                 <h3 class="text-lg font-extrabold text-slate-800">Laporan Laba Rugi Usaha</h3>
                 <p class="text-xs text-slate-500">Ringkasan performa keuangan berdasarkan kategori pemasukan & biaya.</p>
               </div>
-              <button onclick="exportLaporanPDF()" class="hover-btn bg-rose-600 hover:bg-rose-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-md">
-                <i class="fa-solid fa-file-pdf"></i> Cetak PDF Laporan
-              </button>
             </div>
 
             <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -515,39 +512,22 @@
               <select id="lap-periode" aria-label="Filter periode" onchange="renderLaporan()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-farm-500"><option value="">Semua Periode</option></select>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <!-- Rincian Pemasukan -->
-              <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden hover-card">
-                <div class="bg-emerald-600 text-white px-5 py-3.5 flex items-center justify-between">
-                  <h4 class="font-bold text-sm"><i class="fa-solid fa-arrow-trend-up mr-2"></i> Rincian Pemasukan</h4>
-                  <span class="font-extrabold text-sm" id="lap-total-masuk">Rp 0</span>
-                </div>
-                <div class="p-5 space-y-3" id="lap-detail-masuk">
-                  <!-- Diisi JS -->
-                </div>
-              </div>
-
-              <!-- Rincian Pengeluaran -->
-              <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden hover-card">
-                <div class="bg-rose-600 text-white px-5 py-3.5 flex items-center justify-between">
-                  <h4 class="font-bold text-sm"><i class="fa-solid fa-arrow-trend-down mr-2"></i> Rincian Pengeluaran</h4>
-                  <span class="font-extrabold text-sm" id="lap-total-keluar">Rp 0</span>
-                </div>
-                <div class="p-5 space-y-3" id="lap-detail-keluar">
-                  <!-- Diisi JS -->
-                </div>
-              </div>
-            </div>
-
-            <!-- Kesimpulan Laba / Rugi -->
-            <div class="bg-gradient-to-r from-slate-800 to-slate-900 rounded-3xl p-6 text-white shadow-xl hover-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <p class="text-slate-400 text-xs uppercase font-bold tracking-wider">Status Keuangan Akhir</p>
-                <h4 class="text-2xl font-extrabold mt-1" id="lap-status-label">LABA BERSIH</h4>
-              </div>
-              <div class="sm:text-right">
-                <p class="text-3xl font-extrabold text-amber-400" id="lap-net-profit">Rp 0</p>
-                <p class="text-xs text-slate-300 mt-1">Pemasukan dikurangi Pengeluaran</p>
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-farm-800 text-white text-xs uppercase tracking-wider">
+                    <tr>
+                      <th class="py-3.5 px-4 font-bold text-center">No</th>
+                      <th class="py-3.5 px-4 font-bold">Periode</th>
+                      <th class="py-3.5 px-4 font-bold text-right">Pemasukan</th>
+                      <th class="py-3.5 px-4 font-bold text-right">Pengeluaran</th>
+                      <th class="py-3.5 px-4 font-bold text-right">Laba / Rugi</th>
+                      <th class="py-3.5 px-4 font-bold text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="lap-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                  <tfoot id="lap-total" class="bg-slate-100 text-sm border-t-2 border-slate-200"></tfoot>
+                </table>
               </div>
             </div>
           </section>
@@ -1345,50 +1325,37 @@
     const tahunDari = t => String(t.tanggal).slice(0, 4);
     const periodeDari = t => String(t.periode || 'Periode 1').trim();
 
-    function getDataLaporan() {
-      const tahun = isiPilihan('lap-tahun', 'Semua Tahun', appState.transaksi.map(tahunDari), String(new Date().getFullYear()));
-      const periode = isiPilihan('lap-periode', 'Semua Periode', appState.transaksi.map(periodeDari));
-      return appState.transaksi.filter(t => (!tahun || tahunDari(t) === tahun) && (!periode || periodeDari(t) === periode));
-    }
+    const jumlahkan = (daftar, jenis) => daftar.filter(t => t.jenis === jenis).reduce((n, t) => n + Number(t.jumlah), 0);
 
     function renderLaporan() {
-      const masukMap = {};
-      const keluarMap = {};
-      let totMasuk = 0, totKeluar = 0;
+      const tahun = isiPilihan('lap-tahun', 'Semua Tahun', appState.transaksi.map(tahunDari), String(new Date().getFullYear()));
+      const periode = isiPilihan('lap-periode', 'Semua Periode', appState.transaksi.map(periodeDari));
+      const angka = 'class="py-3 px-4 text-right font-extrabold whitespace-nowrap';
+      const kolom = (masuk, keluar) => `
+        <td ${angka} text-emerald-600">${formatRp(masuk)}</td>
+        <td ${angka} text-rose-600">${formatRp(keluar)}</td>
+        <td ${angka} ${masuk >= keluar ? 'text-slate-800' : 'text-rose-600'}">${formatRp(masuk - keluar)}</td>`;
+      let no = 0, totMasuk = 0, totKeluar = 0;
 
-      getDataLaporan().forEach(t => {
-        if (t.jenis === 'Pemasukan') {
-          masukMap[t.kategori] = (masukMap[t.kategori] || 0) + Number(t.jumlah);
-          totMasuk += Number(t.jumlah);
-        } else {
-          keluarMap[t.kategori] = (keluarMap[t.kategori] || 0) + Number(t.jumlah);
-          totKeluar += Number(t.jumlah);
-        }
-      });
+      document.getElementById('lap-body').innerHTML = semuaPeriode().map((nama, i) => {
+        const trx = appState.transaksi.filter(t => periodeDari(t) === nama);
+        if (!trx.length || (periode && nama !== periode) || (tahun && !trx.some(t => tahunDari(t) === tahun))) return '';
+        const masuk = jumlahkan(trx, 'Pemasukan'), keluar = jumlahkan(trx, 'Pengeluaran');
+        totMasuk += masuk;
+        totKeluar += keluar;
+        return `<tr class="hover:bg-slate-50 transition-colors">
+          <td class="py-3 px-4 text-center font-semibold text-slate-500">${++no}</td>
+          <td class="py-3 px-4 whitespace-nowrap font-bold text-slate-800">${esc(nama)}</td>
+          ${kolom(masuk, keluar)}
+          <td class="py-3 px-4 text-center whitespace-nowrap">
+            <button onclick="exportLaporanPDF(${i})" class="hover-btn px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"><i class="fa-solid fa-file-pdf mr-1"></i> Cetak PDF</button>
+          </td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="6" class="py-10 text-center text-slate-400">Belum ada data.</td></tr>';
 
-      document.getElementById('lap-total-masuk').innerText = formatRp(totMasuk);
-      document.getElementById('lap-total-keluar').innerText = formatRp(totKeluar);
-
-      const renderList = (map, color) => {
-        const keys = Object.keys(map);
-        if (keys.length === 0) return `<p class="text-sm text-slate-400 text-center py-4">Belum ada data.</p>`;
-        return keys.map(k => `
-          <div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0 text-sm">
-            <span class="font-medium text-slate-700">${esc(k)}</span>
-            <span class="font-extrabold ${color}">${formatRp(map[k])}</span>
-          </div>
-        `).join('');
-      };
-
-      document.getElementById('lap-detail-masuk').innerHTML = renderList(masukMap, 'text-emerald-600');
-      document.getElementById('lap-detail-keluar').innerHTML = renderList(keluarMap, 'text-rose-600');
-
-      const net = totMasuk - totKeluar;
-      const statusEl = document.getElementById('lap-status-label');
-      const netEl = document.getElementById('lap-net-profit');
-      statusEl.innerText = net >= 0 ? 'LABA BERSIH (UNTUNG)' : 'RUGI BERSIH';
-      netEl.innerText = formatRp(net);
-      netEl.className = `text-3xl font-extrabold ${net >= 0 ? 'text-amber-400' : 'text-rose-400'}`;
+      document.getElementById('lap-total').innerHTML = no
+        ? `<tr><td colspan="2" class="py-3 px-4 font-extrabold text-slate-800">TOTAL</td>${kolom(totMasuk, totKeluar)}<td></td></tr>`
+        : '';
     }
 
     // Simpan Pengaturan
@@ -1519,7 +1486,8 @@
     }
 
     // ========== CETAK PDF: LAPORAN LABA RUGI ==========
-    function exportLaporanPDF() {
+    function exportLaporanPDF(i) {
+      const nama = semuaPeriode()[i];
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF();
 
@@ -1530,12 +1498,12 @@
       doc.setTextColor(100);
       doc.text(appState.pengaturan.alamat, 14, 24);
       doc.text('Laporan Laba Rugi Usaha Peternakan Ayam Broiler', 14, 30);
-      const saring = `Tahun: ${document.getElementById('lap-tahun').value || 'Semua'}  |  Periode: ${document.getElementById('lap-periode').value || 'Semua'}`;
-      doc.text(saring, 14, 36);
+      const saring = nama;
+      doc.text('Periode: ' + nama.replace(/^Periode\s*/i, ''), 14, 36);
 
       let totMasuk = 0, totKeluar = 0;
       const masukMap = {}, keluarMap = {};
-      getDataLaporan().forEach(t => {
+      appState.transaksi.filter(t => periodeDari(t) === nama).forEach(t => {
         if (t.jenis === 'Pemasukan') {
           masukMap[t.kategori] = (masukMap[t.kategori] || 0) + Number(t.jumlah);
           totMasuk += Number(t.jumlah);
@@ -1568,7 +1536,7 @@
         columnStyles: { 1: { halign: 'right' } }
       });
 
-      bukaPratinjau(doc, 'Laporan_Laba_Rugi_BroilerFin.pdf', `Laporan Laba Rugi Usaha Peternakan Ayam Broiler (${saring})`,
+      bukaPratinjau(doc, `Laporan_Laba_Rugi_${nama.replace(/[^\w-]+/g, '_')}.pdf`, `Laporan Laba Rugi Usaha Peternakan Ayam Broiler (${saring})`,
         ['Keterangan Kategori', 'Nominal'], body, 1);
     }
   </script>
