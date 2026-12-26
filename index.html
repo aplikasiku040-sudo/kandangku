@@ -829,7 +829,7 @@
 
     // Tunda bila pengguna sedang mengerjakan sesuatu agar isiannya tidak tertimpa
     function bolehSinkron() {
-      return pin && appState.isLoggedIn && !document.hidden && !editId && !sedangSimpan &&
+      return pin && appState.isLoggedIn && !document.hidden && !editId && !antre &&
         document.getElementById('loading-overlay').classList.contains('hidden') &&
         document.getElementById('page-pengaturan').classList.contains('hidden') &&
         !document.querySelector('dialog.konfirmasi') &&
@@ -980,13 +980,43 @@
       renderLaporan();
     }
 
-    // Simpan Transaksi (baru maupun edit)
-    let sedangSimpan = false;
+    // Antrean simpan: tampilan berubah langsung, pengiriman ke Sheets berurutan di belakang layar
     let editId = null;
+    let antre = 0;
+    let adaGagal = false;
+    let rantai = Promise.resolve();
 
-    async function handleSaveTransaksi(e) {
+    function antrekan(kerja, batalkan) {
+      antre++;
+      versiData++;
+      status('Menyimpan ke Sheets...');
+      rantai = rantai.then(kerja)
+        .catch(err => {
+          adaGagal = true;
+          batalkan();
+          showToast('Perubahan dibatalkan: ' + err.message + ' Cek Rekap sebelum mengulang.', 'error');
+        })
+        .then(() => {
+          antre--;
+          versiData++;
+          refreshUI();
+          if (!antre) {
+            status(adaGagal ? 'Belum tersinkron' : 'Google Sheets Aktif');
+            adaGagal = false;
+          }
+        });
+    }
+
+    // Cegah aplikasi tertutup saat data belum terkirim
+    window.addEventListener('beforeunload', e => { if (antre) e.preventDefault(); });
+
+    // id sementara berarti penyimpanan awalnya gagal, tidak ada yang perlu dikirim
+    const belumTersimpan = t => String(t.id).startsWith('tmp-');
+
+    // Simpan Transaksi (baru maupun edit)
+    function handleSaveTransaksi(e) {
       e.preventDefault();
-      if (sedangSimpan) return; // kunci: satu klik / Enter = satu kali simpan
+      if (!appState.isLoggedIn) return openAuthModal();
       const data = {
         tanggal: document.getElementById('trx-tanggal').value,
         periode: document.getElementById('trx-periode').value.trim() || 'Periode 1',
@@ -996,42 +1026,33 @@
         keterangan: document.getElementById('trx-keterangan').value.trim()
       };
       if (!data.jumlah) return showToast('Nominal harus lebih dari 0.', 'warning');
+      if (editId) return simpanEdit(data);
 
-      const tombol = document.querySelector('#form-transaksi [type="submit"]');
-      sedangSimpan = true;
-      tombol.disabled = true;
-      try {
-        if (editId) await simpanEdit(editId, data);
-        else await kirim('Menyimpan...', 'save', data, res => {
-          appState.transaksi.unshift({ id: res.id, ...data });
-          showToast(res.message);
-          resetInputForm();
-          refreshUI();
-        });
-      } finally {
-        sedangSimpan = false;
-        tombol.disabled = false;
-      }
+      const item = { id: 'tmp-' + Date.now() + Math.random(), ...data };
+      appState.transaksi.unshift(item);
+      resetInputForm();
+      refreshUI();
+      showToast('Transaksi disimpan.');
+      antrekan(async () => {
+        const res = await api('save', data);
+        if (editId === item.id) editId = res.id;
+        item.id = res.id;
+      }, () => { appState.transaksi = appState.transaksi.filter(t => t !== item); });
     }
 
     // Edit mengubah baris yang sama di Google Sheets
-    async function simpanEdit(idLama, data) {
-      versiData++;
-      setLoading(true, 'Menyimpan perubahan...');
-      try {
-        const i = appState.transaksi.findIndex(t => String(t.id) === idLama);
-        const id = appState.transaksi[i].id;
-        const res = await api('update', { id, ...data });
-        appState.transaksi.splice(i, 1, { id, ...data });
-        showToast(res.message);
-        batalEdit();
-        refreshUI();
-        navigate('rekap');
-      } catch (err) {
-        showToast(err.message, 'error');
-      } finally {
-        setLoading(false);
-      }
+    function simpanEdit(data) {
+      const item = appState.transaksi.find(t => String(t.id) === editId);
+      batalEdit();
+      if (!item) return showToast('Transaksi ini sudah tidak ada.', 'warning');
+      const { id, ...lama } = item;
+      Object.assign(item, data);
+      refreshUI();
+      navigate('rekap');
+      showToast('Perubahan disimpan.');
+      antrekan(async () => {
+        if (!belumTersimpan(item)) await api('update', { ...data, id: item.id });
+      }, () => Object.assign(item, lama));
     }
 
     function aturModeForm(edit) {
@@ -1058,7 +1079,7 @@
       if (!t) return;
       if (!await konfirmasi({ judul: 'Edit transaksi?', pesan: ringkasan(t), tombol: 'Ya, Edit', icon: 'fa-pen' })) return;
       navigate('input');
-      editId = id;
+      editId = String(t.id);
       document.querySelector(`input[name="jenis"][value="${t.jenis}"]`).checked = true;
       updateKategoriOptions();
       const pilih = document.getElementById('trx-kategori');
@@ -1129,30 +1150,33 @@
 
     // Hapus Transaksi
     async function handleDelete(id) {
-      if (!await konfirmasi({ judul: 'Hapus transaksi?', pesan: ringkasan(appState.transaksi.find(t => String(t.id) === String(id))) + '<br><br>Data yang dihapus tidak bisa dikembalikan.', tombol: 'Ya, Hapus', icon: 'fa-trash-can', bahaya: true })) return;
-      const asli = appState.transaksi.find(t => String(t.id) === id).id;
-      kirim('Menghapus transaksi...', 'delete', { id: asli }, () => {
-        appState.transaksi = appState.transaksi.filter(t => String(t.id) !== id);
-        showToast('Transaksi dihapus!', 'info');
-        refreshUI();
-      });
+      const item = appState.transaksi.find(t => String(t.id) === id);
+      if (!item) return;
+      if (!await konfirmasi({ judul: 'Hapus transaksi?', pesan: ringkasan(item) + '<br><br>Data yang dihapus tidak bisa dikembalikan.', tombol: 'Ya, Hapus', icon: 'fa-trash-can', bahaya: true })) return;
+      const i = appState.transaksi.indexOf(item);
+      if (i < 0) return;
+      appState.transaksi.splice(i, 1);
+      refreshUI();
+      showToast('Transaksi dihapus!', 'info');
+      antrekan(async () => {
+        if (!belumTersimpan(item)) await api('delete', { id: item.id });
+      }, () => appState.transaksi.splice(i, 0, item));
     }
 
-    // Render Laporan Laba Rugi
     // Umur ayam dihitung dari tanggal pembelian DOC pertama di tiap periode
     // Disimpan di sheet Pengaturan, berlaku untuk semua perangkat
     function targetPanen() {
       return Number(appState.pengaturan.targetPanen) || 35;
     }
 
-    async function ubahTargetPanen(el) {
+    function ubahTargetPanen(el) {
       const n = Math.min(70, Math.max(20, Math.round(Number(el.value)) || 35));
-      await kirim('Menyimpan target panen...', 'target', { targetPanen: n }, () => {
-        appState.pengaturan.targetPanen = String(n);
-        showToast('Target panen ' + n + ' hari disimpan.');
-        refreshUI();
-      });
-      renderUmur(); // kembalikan angka lama jika gagal
+      const lama = appState.pengaturan.targetPanen;
+      appState.pengaturan.targetPanen = String(n);
+      refreshUI();
+      showToast('Target panen ' + n + ' hari disimpan.');
+      antrekan(() => api('target', { targetPanen: n }),
+        () => { appState.pengaturan.targetPanen = lama; });
     }
 
     function renderUmur(target = targetPanen()) {
@@ -1264,13 +1288,17 @@
         alamat: document.getElementById('set-alamat').value.trim(),
         pinAdmin: document.getElementById('set-pinAdmin').value.trim()
       };
-      kirim('Menyimpan pengaturan...', 'settings', settings, res => {
-        appState.pengaturan = { ...appState.pengaturan, ...settings };
+      if (!appState.isLoggedIn) return openAuthModal();
+      if (settings.pinAdmin.length < 6) return showToast('PIN minimal 6 karakter.', 'warning');
+      const lama = appState.pengaturan;
+      appState.pengaturan = { ...lama, ...settings };
+      refreshUI();
+      showToast('Pengaturan disimpan.');
+      antrekan(async () => {
+        await api('settings', settings);
         pin = settings.pinAdmin;
         sessionStorage.setItem('broilerfin_pin', pin);
-        showToast(res.message);
-        refreshUI();
-      });
+      }, () => { appState.pengaturan = lama; });
     }
 
     // Auth Modal (Login / Logout)
