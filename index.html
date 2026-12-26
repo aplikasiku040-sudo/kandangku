@@ -402,9 +402,14 @@
                 <h3 class="text-lg font-extrabold text-slate-800">Rekap Seluruh Transaksi</h3>
                 <p class="text-xs text-slate-500">Filter berdasarkan jenis atau cari keterangan, lalu cetak ke PDF.</p>
               </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+              <button onclick="navigate('input')" class="hover-btn bg-farm-600 hover:bg-farm-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-md">
+                <i class="fa-solid fa-plus"></i> Tambah Transaksi
+              </button>
               <button onclick="exportRekapPDF()" class="hover-btn bg-rose-600 hover:bg-rose-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-md">
                 <i class="fa-solid fa-file-pdf"></i> Cetak PDF Rekap
               </button>
+              </div>
             </div>
 
             <!-- Filter Bar -->
@@ -427,6 +432,7 @@
                 <table class="w-full text-left border-collapse">
                   <thead>
                     <tr class="bg-farm-800 text-white text-xs uppercase tracking-wider">
+                      <th class="py-3.5 px-4 font-bold text-center">No</th>
                       <th class="py-3.5 px-4 font-bold">Tanggal</th>
                       <th class="py-3.5 px-4 font-bold">Periode</th>
                       <th class="py-3.5 px-4 font-bold">Jenis</th>
@@ -1031,19 +1037,20 @@
         const matchJ = jenis === 'Semua' || t.jenis === jenis;
         const matchP = !periode || (t.periode || '').toLowerCase().includes(periode);
         return matchQ && matchJ && matchP;
-      });
+      }).reverse(); // input paling awal di atas
     }
 
     function renderRekapTable() {
       const tbody = document.getElementById('rekap-table-body');
       const data = getFilteredTransaksi();
       if (data.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">Tidak ada data transaksi yang sesuai filter.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-400">Tidak ada data transaksi yang sesuai filter.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = data.map(t => `
+      tbody.innerHTML = data.map((t, i) => `
         <tr class="hover:bg-slate-50 transition-colors">
+          <td class="py-3 px-4 text-center font-semibold text-slate-500">${i + 1}</td>
           <td class="py-3 px-4 whitespace-nowrap text-slate-600">${esc(t.tanggal)}</td>
           <td class="py-3 px-4 whitespace-nowrap text-xs font-semibold text-slate-500">${esc(t.periode || 'Periode 1')}</td>
           <td class="py-3 px-4 whitespace-nowrap">
@@ -1221,7 +1228,8 @@
       doc.text(appState.pengaturan.alamat, 14, 24);
       doc.text('Rekap Transaksi Keuangan Peternakan Ayam Broiler', 14, 30);
 
-      const rows = data.map(t => [
+      const rows = data.map((t, i) => [
+        i + 1,
         t.tanggal,
         t.periode || 'Periode 1',
         t.jenis,
@@ -1232,14 +1240,14 @@
 
       doc.autoTable({
         startY: 36,
-        head: [['Tanggal', 'Periode', 'Jenis', 'Kategori', 'Keterangan', 'Jumlah']],
+        head: [['No', 'Tanggal', 'Periode', 'Jenis', 'Kategori', 'Keterangan', 'Jumlah']],
         body: rows,
         headStyles: { fillColor: [6, 95, 70] },
         styles: { fontSize: 8.5 }
       });
 
       bukaPratinjau(doc, 'Rekap_Transaksi_BroilerFin.pdf', 'Rekap Transaksi Keuangan Peternakan Ayam Broiler',
-        ['Tanggal', 'Periode', 'Jenis', 'Kategori', 'Keterangan', 'Jumlah'], rows, 5);
+        ['No', 'Tanggal', 'Periode', 'Jenis', 'Kategori', 'Keterangan', 'Jumlah'], rows, 6);
     }
 
     // ========== CETAK PDF: LAPORAN LABA RUGI ==========
