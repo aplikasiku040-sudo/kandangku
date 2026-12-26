@@ -420,7 +420,26 @@
                   <button onclick="tambahPeriode()" class="hover-btn bg-farm-600 hover:bg-farm-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-md"><i class="fa-solid fa-plus"></i> Tambah Periode</button>
                 </div>
               </div>
-              <div id="kartu-periode" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+              <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse">
+                    <thead class="bg-farm-800 text-white text-xs uppercase tracking-wider">
+                      <tr>
+                        <th rowspan="2" class="py-3 px-4 font-bold text-center">No</th>
+                        <th rowspan="2" class="py-3 px-4 font-bold">Periode</th>
+                        <th colspan="3" class="py-3 px-4 font-bold text-center border-b border-white/20">Keterangan</th>
+                        <th rowspan="2" class="py-3 px-4 font-bold text-center">Aksi</th>
+                      </tr>
+                      <tr>
+                        <th class="py-3 px-4 font-bold text-right">Pemasukan</th>
+                        <th class="py-3 px-4 font-bold text-right">Pengeluaran</th>
+                        <th class="py-3 px-4 font-bold text-right">Laba / Rugi</th>
+                      </tr>
+                    </thead>
+                    <tbody id="kartu-periode" class="divide-y divide-slate-100 text-sm"></tbody>
+                  </table>
+                </div>
+              </div>
             </div>
 
             <div id="detail-periode" class="hidden space-y-5">
@@ -1203,24 +1222,26 @@
       if (periodeAktif) document.getElementById('judul-periode').innerText = periodeAktif;
 
       const tahun = isiPilihan('filter-tahun', 'Semua Tahun', appState.transaksi.map(tahunDari), String(new Date().getFullYear()));
+      let no = 0;
       document.getElementById('kartu-periode').innerHTML = semuaPeriode().map((nama, i) => {
         const trx = appState.transaksi.filter(t => periodeDari(t) === nama);
         // Periode kosong selalu tampil agar bisa diisi
         if (tahun && trx.length && !trx.some(t => tahunDari(t) === tahun)) return '';
         const total = jenis => trx.filter(t => t.jenis === jenis).reduce((n, t) => n + Number(t.jumlah), 0);
         const masuk = total('Pemasukan'), keluar = total('Pengeluaran');
-        return `<div class="bg-white rounded-2xl border border-slate-200/80 p-5 hover-card">
-          <div class="flex justify-between items-center"><b class="text-lg text-slate-800">${esc(nama)}</b>
-            <span class="text-xs font-bold text-slate-500">${trx.length} transaksi</span></div>
-          <p class="text-xs text-slate-500 mt-3">Pemasukan: <b class="text-emerald-600">${formatRp(masuk)}</b></p>
-          <p class="text-xs text-slate-500 mt-1">Pengeluaran: <b class="text-rose-600">${formatRp(keluar)}</b></p>
-          <p class="text-xs text-slate-500 mt-1">Laba / Rugi: <b class="text-slate-800">${formatRp(masuk - keluar)}</b></p>
-          <div class="flex gap-2 mt-4">
-            <button onclick="kelolaPeriode(${i})" class="hover-btn flex-1 py-2.5 rounded-xl bg-farm-600 hover:bg-farm-700 text-white font-bold text-sm"><i class="fa-solid fa-folder-open mr-1"></i> Kelola</button>
-            <button onclick="hapusPeriode(${i})" title="${trx.length ? 'Tidak bisa dihapus, sudah ada transaksi' : 'Hapus periode'}" class="hover-btn px-4 py-2.5 rounded-xl font-bold text-sm ${trx.length ? 'bg-slate-100 text-slate-400' : 'bg-rose-50 text-rose-600'}"><i class="fa-solid ${trx.length ? 'fa-lock' : 'fa-trash-can'}"></i> Hapus</button>
-          </div>
-        </div>`;
-      }).join('') || '<p class="text-sm text-slate-400">Belum ada periode. Klik Tambah Periode.</p>';
+        const angka = 'class="py-3 px-4 text-right font-extrabold whitespace-nowrap';
+        return `<tr class="hover:bg-slate-50 transition-colors">
+          <td class="py-3 px-4 text-center font-semibold text-slate-500">${++no}</td>
+          <td class="py-3 px-4 whitespace-nowrap"><b class="text-slate-800">${esc(nama)}</b><span class="block text-xs text-slate-500">${trx.length} transaksi</span></td>
+          <td ${angka} text-emerald-600">${formatRp(masuk)}</td>
+          <td ${angka} text-rose-600">${formatRp(keluar)}</td>
+          <td ${angka} text-slate-800">${formatRp(masuk - keluar)}</td>
+          <td class="py-3 px-4 text-center whitespace-nowrap">
+            <button onclick="kelolaPeriode(${i})" class="hover-btn px-3 py-2 mr-1 rounded-lg bg-farm-600 hover:bg-farm-700 text-white font-bold text-xs"><i class="fa-solid fa-folder-open mr-1"></i> Kelola</button>
+            <button onclick="hapusPeriode(${i})" title="${trx.length ? 'Tidak bisa dihapus, sudah ada transaksi' : 'Hapus periode'}" class="hover-btn px-3 py-2 rounded-lg font-bold text-xs ${trx.length ? 'bg-slate-100 text-slate-400' : 'bg-rose-50 text-rose-600'}"><i class="fa-solid ${trx.length ? 'fa-lock' : 'fa-trash-can'} mr-1"></i> Hapus</button>
+          </td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="6" class="py-10 text-center text-slate-400">Belum ada periode. Klik Tambah Periode.</td></tr>';
     }
 
     function kelolaPeriode(i) {
